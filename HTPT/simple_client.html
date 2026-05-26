@@ -1,0 +1,2231 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>P2P Chat</title>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+      }
+
+      .chat-container {
+        width: 90%;
+        max-width: 1200px;
+        height: 90vh;
+        background: white;
+        border-radius: 20px;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .header {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 20px;
+        text-align: center;
+        font-size: 24px;
+        font-weight: bold;
+      }
+
+      .login-section {
+        padding: 20px;
+        background: #f8f9fa;
+        border-bottom: 1px solid #dee2e6;
+      }
+
+      .logout-section {
+        padding: 20px;
+        background: #f8f9fa;
+        border-bottom: 1px solid #dee2e6;
+      }
+
+      .input-group {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+
+      .input-group input,
+      .input-group select {
+        padding: 10px;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        font-size: 14px;
+      }
+
+      .input-group input {
+        flex: 1;
+      }
+
+      .btn {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: bold;
+        transition: all 0.3s ease;
+      }
+
+      .btn-primary {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+      }
+
+      .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+      }
+
+      .btn-danger {
+        background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+        color: white;
+      }
+
+      .btn-danger:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(255, 107, 107, 0.4);
+      }
+
+      .btn-warning {
+        background: #ffc107;
+        color: #212529;
+      }
+
+      .btn-warning:hover {
+        background: #e0a800;
+      }
+
+      .btn-secondary {
+        background: #6c757d;
+        color: white;
+      }
+
+      .btn-secondary:hover {
+        background: #5a6268;
+      }
+
+      .chat-area {
+        flex: 1;
+        display: flex;
+        min-height: 400px;
+      }
+
+      .users-list {
+        width: 250px;
+        background: #f8f9fa;
+        border-right: 1px solid #dee2e6;
+        padding: 15px;
+        overflow-y: auto;
+      }
+
+      .users-list h3 {
+        margin-bottom: 15px;
+        color: #495057;
+      }
+
+      .user-item {
+        padding: 10px;
+        margin-bottom: 5px;
+        background: white;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        border: 2px solid transparent;
+      }
+
+      .user-item:hover {
+        background: #e9ecef;
+        transform: translateX(5px);
+      }
+
+      .user-item.connected {
+        border-color: #28a745;
+        background: #d4edda;
+      }
+
+      .user-item.active {
+        border-color: #667eea;
+        background: #e7f1ff;
+      }
+
+      .user-item.connecting {
+        border-color: #ffc107;
+        background: #fff3cd;
+      }
+
+      .chat-main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        background: #f8f9fa;
+        min-width: 0;
+      }
+
+      .conversation-header {
+        padding: 14px 18px;
+        background: white;
+        border-bottom: 1px solid #dee2e6;
+        font-weight: 700;
+        color: #343a40;
+      }
+
+      .conversation-header small {
+        display: block;
+        margin-top: 4px;
+        color: #6c757d;
+        font-weight: 400;
+      }
+
+      .messages {
+        flex: 1;
+        padding: 15px;
+        overflow-y: auto;
+        background: #f8f9fa;
+        min-height: 300px;
+        max-height: 400px;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .message {
+        width: fit-content;
+        max-width: 75%;
+        margin-bottom: 12px;
+        padding: 10px 14px;
+        border-radius: 15px;
+        word-wrap: break-word;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+      }
+
+      .message.own {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        align-self: flex-end;
+        border-bottom-right-radius: 4px;
+      }
+
+      .message.own .message-header {
+        color: #e0e7ff;
+        text-align: right;
+      }
+
+      .message.other {
+        background: #ffffff;
+        color: #212529;
+        align-self: flex-start;
+        border-bottom-left-radius: 4px;
+        border: 1px solid #e9ecef;
+      }
+
+      .message.system {
+        background: #fff8db;
+        color: #664d03;
+        align-self: center;
+        text-align: center;
+        font-size: 13px;
+        margin: 12px 0;
+        max-width: 90%;
+        border-radius: 20px;
+        padding: 6px 16px;
+        border: 1px solid #ffecb5;
+      }
+
+      .message-header {
+        font-size: 12px;
+        color: #6c757d;
+        margin-bottom: 4px;
+        font-weight: 600;
+      }
+
+      .empty-chat {
+        color: #6c757d;
+        text-align: center;
+        padding: 40px 10px;
+      }
+
+      .message-input {
+        padding: 15px;
+        background: white;
+        border-top: 1px solid #dee2e6;
+        min-height: 100px;
+        display: block;
+        flex-shrink: 0;
+      }
+
+      .input-group {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 10px;
+      }
+
+      .input-group input,
+      .input-group select {
+        padding: 8px;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        font-size: 14px;
+      }
+
+      .input-group input {
+        flex: 1;
+      }
+
+      .input-group select {
+        min-width: 120px;
+      }
+
+      .input-group button {
+        padding: 8px 16px;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: bold;
+        transition: all 0.3s ease;
+      }
+
+      .btn-send {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+      }
+
+      .btn-send:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+      }
+
+      .btn-connect {
+        background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+        color: white;
+      }
+
+      .btn-connect:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(40, 167, 69, 0.4);
+      }
+
+      .btn-disconnect {
+        background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+        color: white;
+      }
+
+      .btn-disconnect:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(220, 53, 69, 0.4);
+      }
+
+      .status {
+        padding: 10px;
+        text-align: center;
+        font-weight: bold;
+        border-radius: 8px;
+        margin-bottom: 10px;
+      }
+
+      .status.connected {
+        background: #d4edda;
+        color: #155724;
+        border: 1px solid #c3e6cb;
+      }
+
+      .status.disconnected {
+        background: #f8d7da;
+        color: #721c24;
+        border: 1px solid #f5c6cb;
+      }
+
+      .status.connecting {
+        background: #fff3cd;
+        color: #856404;
+        border: 1px solid #ffeaa7;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      /* Đảm bảo phần input luôn hiển thị */
+      .message-input {
+        visibility: visible !important;
+        opacity: 1 !important;
+      }
+
+      .message-input * {
+        visibility: visible !important;
+      }
+
+      /* P2P specific styles */
+      .p2p-status {
+        font-size: 12px;
+        color: #666;
+        margin-top: 5px;
+      }
+
+      /* P2P Request Dialog */
+      .p2p-dialog-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.5);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 1000;
+      }
+
+      .p2p-dialog {
+        background: white;
+        padding: 30px;
+        border-radius: 10px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        text-align: center;
+        max-width: 400px;
+        width: 90%;
+      }
+
+      .p2p-dialog h3 {
+        margin: 0 0 20px 0;
+        color: #333;
+        font-size: 18px;
+      }
+
+      .p2p-dialog p {
+        margin: 0 0 25px 0;
+        color: #666;
+        font-size: 14px;
+      }
+
+      .p2p-dialog-buttons {
+        display: flex;
+        gap: 15px;
+        justify-content: center;
+      }
+
+      .p2p-dialog-btn {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 500;
+        transition: all 0.3s ease;
+      }
+
+      .p2p-dialog-btn.accept {
+        background: #4caf50;
+        color: white;
+      }
+
+      .p2p-dialog-btn.accept:hover {
+        background: #45a049;
+      }
+
+      .p2p-dialog-btn.reject {
+        background: #f44336;
+        color: white;
+      }
+
+      .p2p-dialog-btn.reject:hover {
+        background: #da190b;
+      }
+
+      .group-panel {
+        margin-top: 18px;
+        padding-top: 15px;
+        border-top: 1px solid #dee2e6;
+      }
+
+      .group-panel h3 {
+        margin-bottom: 10px;
+        color: #495057;
+      }
+
+      .group-item {
+        padding: 10px;
+        margin-bottom: 5px;
+        background: #ffffff;
+        border-radius: 8px;
+        cursor: pointer;
+        border: 2px solid transparent;
+      }
+
+      .group-item:hover,
+      .group-item.active {
+        background: #e7f1ff;
+        border-color: #667eea;
+      }
+
+      .modal-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.55);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 2000;
+      }
+
+      .modal-box {
+        background: white;
+        width: min(420px, 92vw);
+        border-radius: 14px;
+        padding: 22px;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+      }
+
+      .modal-box h3 {
+        margin-bottom: 12px;
+        color: #333;
+      }
+
+      .member-list {
+        max-height: 220px;
+        overflow-y: auto;
+        margin: 12px 0;
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+        padding: 8px;
+      }
+
+      .member-row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 7px;
+      }
+
+      .modal-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        margin-top: 12px;
+      }
+
+      .chat-mode-label {
+        font-size: 12px;
+        color: #6c757d;
+        min-width: 110px;
+      }
+
+      /* Custom scrollbar */
+      .messages::-webkit-scrollbar {
+        width: 8px;
+      }
+
+      .messages::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 4px;
+      }
+
+      .messages::-webkit-scrollbar-thumb {
+        background: #888;
+        border-radius: 4px;
+      }
+
+      .messages::-webkit-scrollbar-thumb:hover {
+        background: #555;
+      }
+
+      /* Animation */
+      @keyframes slideIn {
+        from {
+          opacity: 0;
+          transform: translateY(20px);
+        }
+
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .message {
+        animation: slideIn 0.3s ease;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="chat-container">
+      <div class="header">Hệ thống Chat P2P</div>
+
+      <!-- Phần đăng nhập -->
+      <div id="loginSection" class="login-section">
+        <div class="input-group">
+          <input type="text" id="usernameInput" placeholder="Nhập username..." maxlength="20" />
+          <button class="btn btn-primary" onclick="login()">Đăng nhập</button>
+        </div>
+      </div>
+
+      <!-- Phần đăng xuất -->
+      <div id="logoutSection" class="logout-section">
+        <div class="input-group">
+          <span>Xin chào, <strong id="currentUser"></strong></span>
+          <button class="btn btn-danger" onclick="logout()">Đăng xuất</button>
+        </div>
+      </div>
+
+      <!-- Phần chat -->
+      <div class="chat-area">
+        <!-- Danh sách người dùng -->
+        <div class="users-list">
+          <h3>👥 Người dùng online</h3>
+          <div id="usersList"></div>
+
+          <div class="group-panel">
+            <h3>💬 Nhóm chat</h3>
+            <button class="btn btn-primary" id="openGroupModalBtn" onclick="openGroupModal()" disabled>Tạo nhóm</button>
+            <div id="groupsList" style="margin-top: 10px"></div>
+          </div>
+        </div>
+
+        <!-- Khu vực tin nhắn -->
+        <div class="chat-main">
+          <div class="conversation-header" id="conversationHeader">
+            Chưa chọn cuộc trò chuyện
+            <small>Chọn 1 người hoặc 1 nhóm ở bên trái để bắt đầu.</small>
+          </div>
+          <div class="messages" id="messages"></div>
+        </div>
+      </div>
+
+      <!-- Phần nhập tin nhắn -->
+      <div class="message-input">
+        <div class="input-group">
+          <span class="chat-mode-label" id="chatModeLabel">P2P 1-1</span>
+          <input type="text" id="messageInput" placeholder="Nhập tin nhắn..." disabled />
+          <input type="file" id="fileInput" style="display: none;" onchange="handleFileSelect(event)" />
+          <button class="btn btn-secondary" id="attachBtn" onclick="document.getElementById('fileInput').click()" disabled>📎</button>
+          <select id="p2pTargetUser" disabled>
+            <option value="">Chọn người để chat P2P</option>
+          </select>
+          <button class="btn btn-warning" id="broadcastBtn" onclick="sendBroadcast()" disabled>Broadcast</button>
+          <button class="btn btn-send" id="sendBtn" onclick="sendMessage()" disabled>Gửi</button>
+        </div>
+        <!-- Tự động P2P - không cần các nút thủ công -->
+      </div>
+    </div>
+
+    <div id="groupModal" class="modal-overlay hidden">
+      <div class="modal-box">
+        <h3>💬 Tạo nhóm chat</h3>
+        <input type="text" id="groupNameInput" placeholder="Tên nhóm, có thể bỏ trống" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px" />
+        <div class="member-list" id="groupMemberList"></div>
+        <div class="modal-actions">
+          <button class="btn btn-secondary" onclick="closeGroupModal()">Hủy</button>
+          <button class="btn btn-primary" onclick="createGroup()">Tạo nhóm</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const API_URL = window.location.origin;
+      let socket;
+      let currentUsername = null;
+      let displayUsername = null; // Giữ tên hiển thị kể cả sau khi đăng xuất
+      let isLoggedIn = false;
+      let peerConnections = {};
+      let dataChannels = {}; // Lưu trữ các kết nối P2P
+      let pendingMessages = {}; // Hàng đợi tin nhắn theo user khi channel chưa mở
+      let localStream = null;
+      let onlineUsersCache = [];
+      let groups = {}; // group_id -> { group_name, members }
+      let activeChatMode = "p2p"; // p2p hoặc group
+      let activeGroupId = null;
+      let activePeerUser = null;
+      let chatHistories = {}; // key -> [{username, message, timestamp, isOther, type}]
+      let unreadCounts = {}; // key -> count
+
+      // Khởi tạo WebSocket
+      function initSocket() {
+        socket = io();
+
+        socket.on("connect", () => {
+          console.log("Connected to server");
+          updateStatus("Đã kết nối với server", "connected");
+          if (currentUsername) {
+            socket.emit("join_chat", { username: currentUsername });
+          }
+        });
+
+        socket.on("disconnect", () => {
+          console.log("Disconnected from server");
+          updateStatus("Mất kết nối với server", "disconnected");
+          resetAllP2PConnections();
+        });
+
+        socket.on("user_joined", (data) => {
+          addSystemMessage(`${data.username} đã tham gia chat`);
+          updateUsersList();
+          // Tự động kết nối P2P tới user mới
+          if (currentUsername && data.username !== currentUsername) {
+            ensureP2PConnection(data.username);
+          }
+        });
+
+        socket.on("user_left", (data) => {
+          if (data && data.username) {
+            handleUserLeft(data.username);
+          }
+        });
+
+        socket.on("receive_offline_messages", (data) => {
+          if (data && data.messages) {
+            data.messages.forEach(msg => {
+              const fromUser = msg.username;
+              const key = msg.group_id ? getGroupChatKey(msg.group_id) : getP2PChatKey(fromUser);
+              addMessage(fromUser, msg.message + " (Gửi khi bạn offline)", msg.timestamp, true, !msg.group_id, key, msg.id);
+            });
+            addSystemMessage(`Bạn vừa nhận được ${data.messages.length} tin nhắn khi offline.`);
+          }
+        });
+
+        // P2P Signaling events
+        socket.on("p2p_request", (data) => {
+          if (!currentUsername) {
+            console.log("Not logged in, ignoring P2P request");
+            return;
+          }
+          // Tự động chấp nhận và đảm bảo kết nối theo luật initiator
+          const fromUser = data.from_user;
+          handleP2PRequest(true, fromUser);
+          ensureP2PConnection(fromUser);
+        });
+
+        socket.on("p2p_response", (data) => {
+          if (data.accepted) {
+            addSystemMessage(`${data.from_user} đã chấp nhận kết nối P2P`);
+            initiateP2PConnection(data.from_user);
+          } else {
+            addSystemMessage(`${data.from_user} đã từ chối kết nối P2P`);
+          }
+        });
+
+        socket.on("p2p_offer", async (data) => {
+          await handleP2POffer(data.from_user, data.offer);
+        });
+
+        socket.on("p2p_answer", async (data) => {
+          await handleP2PAnswer(data.from_user, data.answer);
+        });
+
+        socket.on("p2p_ice_candidate", async (data) => {
+          await handleP2PICECandidate(data.from_user, data.candidate);
+        });
+
+        socket.on("group_created", (data) => {
+          groups[data.group_id] = {
+            group_name: data.group_name,
+            members: data.members,
+            creator: data.creator,
+          };
+          renderGroups();
+          selectGroup(data.group_id);
+          addSystemMessage(`Bạn đã được thêm vào nhóm "${data.group_name}"`);
+
+          // Đảm bảo kết nối P2P tới tất cả thành viên trong nhóm
+          data.members.forEach((member) => {
+            if (member !== currentUsername) {
+              ensureP2PConnection(member);
+            }
+          });
+        });
+
+        // Removed socket.on('group_message') because group messages are now P2P
+
+        socket.on("group_error", (data) => {
+          alert(data.message || "Có lỗi group chat");
+        });
+      }
+
+      // Đăng nhập
+      async function login() {
+        const username = document.getElementById("usernameInput").value.trim();
+        if (!username) {
+          alert("Vui lòng nhập username");
+          return;
+        }
+
+        try {
+          const response = await fetch(`${API_URL}/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username }),
+          });
+
+          const result = await response.json();
+          if (result.success) {
+            currentUsername = username;
+            displayUsername = username;
+            isLoggedIn = true;
+            updateUI(true);
+            updateStatus("Đã đăng nhập thành công", "connected");
+            addSystemMessage(`Chào mừng ${username}!`);
+
+            // Kết nối WebSocket
+            socket.emit("join_chat", { username });
+
+            // Tự động kết nối P2P tới tất cả user đang online
+            autoConnectToAllUsers();
+          } else {
+            alert("Lỗi đăng nhập: " + result.message);
+          }
+        } catch (error) {
+          alert("Lỗi đăng nhập: " + error.message);
+        }
+      }
+
+      // Đăng xuất
+      async function logout() {
+        if (!currentUsername) return;
+
+        const username = currentUsername;
+        try {
+          const response = await fetch(`${API_URL}/logout`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username }),
+          });
+
+          const result = await response.json();
+          if (!result.success) {
+            alert("Lỗi đăng xuất: " + result.message);
+          }
+        } catch (error) {
+          console.warn("Lỗi đăng xuất:", error.message);
+        }
+
+        currentUsername = null;
+        displayUsername = null;
+        isLoggedIn = false;
+        updateUI(false);
+        updateStatus("Đã đăng xuất", "disconnected");
+        addSystemMessage("Bạn đã đăng xuất");
+        resetAllP2PConnections();
+      }
+
+      // Cập nhật giao diện
+      function updateUI(loggedIn) {
+        const loginSection = document.getElementById("loginSection");
+        const logoutSection = document.getElementById("logoutSection");
+        const messageInput = document.getElementById("messageInput");
+        const sendBtn = document.getElementById("sendBtn");
+        const p2pTargetUser = document.getElementById("p2pTargetUser");
+        const openGroupModalBtn = document.getElementById("openGroupModalBtn");
+
+        if (loggedIn) {
+          loginSection.classList.add("hidden");
+          logoutSection.classList.remove("hidden");
+          document.getElementById("currentUser").textContent = currentUsername;
+          messageInput.disabled = false;
+          sendBtn.disabled = false;
+          p2pTargetUser.disabled = false;
+          openGroupModalBtn.disabled = false;
+          document.getElementById("attachBtn").disabled = false;
+          document.getElementById("broadcastBtn").disabled = false;
+        } else {
+          loginSection.classList.remove("hidden");
+          logoutSection.classList.add("hidden");
+          // Cho phép gửi tin nhắn P2P ngay cả khi đã đăng xuất
+          messageInput.disabled = false;
+          sendBtn.disabled = false;
+          p2pTargetUser.disabled = false;
+          openGroupModalBtn.disabled = true;
+          document.getElementById("attachBtn").disabled = true;
+          document.getElementById("broadcastBtn").disabled = true;
+        }
+      }
+
+      // Cập nhật trạng thái
+      function updateStatus(message, type) {
+        const statusElements = document.querySelectorAll(".status");
+        statusElements.forEach((el) => {
+          el.textContent = message;
+          el.className = `status ${type}`;
+        });
+      }
+
+      // Cập nhật danh sách người dùng
+      async function updateUsersList() {
+        try {
+          const response = await fetch(`${API_URL}/users`);
+          const result = await response.json();
+          if (result.users) {
+            displayUsers(result.users);
+          }
+        } catch (error) {
+          console.error("Error fetching users:", error);
+        }
+      }
+
+      // Hiển thị danh sách người dùng
+      function displayUsers(users) {
+        onlineUsersCache = users || [];
+        const usersList = document.getElementById("usersList");
+        const p2pTargetUser = document.getElementById("p2pTargetUser");
+        const openGroupModalBtn = document.getElementById("openGroupModalBtn");
+
+        usersList.innerHTML = "";
+        p2pTargetUser.innerHTML = '<option value="">Chọn người để kết nối P2P</option>';
+
+        users.forEach((user) => {
+          if (user !== currentUsername) {
+            // Hiển thị trong danh sách
+            const userEl = document.createElement("div");
+            userEl.className = "user-item" + (activePeerUser === user && activeChatMode === "p2p" ? " active" : "");
+            userEl.dataset.username = user;
+
+            const key = getP2PChatKey(user);
+            const unread = unreadCounts[key] || 0;
+            const unreadBadge =
+              unread > 0 ? `<span style="background:#ff4757;color:white;border-radius:50%;padding:2px 6px;font-size:10px;float:right;margin-top:2px;font-weight:bold;">${unread}</span>` : "";
+
+            userEl.innerHTML = `<span>${user}</span>${unreadBadge}`;
+
+            userEl.onclick = () => {
+              selectUser(user);
+              // Đảm bảo có kết nối P2P khi chọn
+              ensureP2PConnection(user);
+            };
+            usersList.appendChild(userEl);
+
+            // Thêm vào dropdown P2P
+            const option = document.createElement("option");
+            option.value = user;
+            option.textContent = user;
+            p2pTargetUser.appendChild(option);
+          }
+        });
+
+        if (activeChatMode === "p2p" && activePeerUser) {
+          p2pTargetUser.value = activePeerUser;
+        }
+      }
+
+      // Chọn người dùng
+      function selectUser(username) {
+        activeChatMode = "p2p";
+        activeGroupId = null;
+        activePeerUser = username;
+
+        const key = getP2PChatKey(username);
+        unreadCounts[key] = 0;
+
+        const targetDropdown = document.getElementById("p2pTargetUser");
+        targetDropdown.value = username;
+        targetDropdown.style.display = "inline-block";
+        document.getElementById("chatModeLabel").textContent = "P2P 1-1";
+        document.getElementById("messageInput").placeholder = `Nhập tin nhắn P2P tới ${username}...`;
+        document.querySelectorAll(".group-item").forEach((el) => el.classList.remove("active"));
+        document.querySelectorAll(".user-item").forEach((el) => {
+          el.classList.toggle("active", el.dataset.username === username);
+        });
+        displayUsers(onlineUsersCache); // Refresh unread badges
+        renderActiveConversation();
+      }
+
+      function openGroupModal() {
+        if (!currentUsername) {
+          alert("Bạn cần đăng nhập trước");
+          return;
+        }
+        const memberList = document.getElementById("groupMemberList");
+        memberList.innerHTML = "";
+        const candidates = onlineUsersCache.filter((user) => user !== currentUsername);
+        if (!candidates.length) {
+          memberList.innerHTML = '<p style="padding:10px;color:#666;">Chưa có người dùng khác online.</p>';
+        }
+        candidates.forEach((user) => {
+          const row = document.createElement("label");
+          row.className = "member-row";
+          row.innerHTML = `<input type="checkbox" class="group-member-checkbox" value="${user}"> ${user}`;
+          memberList.appendChild(row);
+        });
+        document.getElementById("groupModal").classList.remove("hidden");
+      }
+
+      function closeGroupModal() {
+        document.getElementById("groupModal").classList.add("hidden");
+      }
+
+      function createGroup() {
+        const members = Array.from(document.querySelectorAll(".group-member-checkbox:checked")).map((el) => el.value);
+        const groupName = document.getElementById("groupNameInput").value.trim();
+        if (!members.length) {
+          alert("Chọn ít nhất 1 người để tạo nhóm");
+          return;
+        }
+        socket.emit("create_group", {
+          creator: currentUsername,
+          members,
+          group_name: groupName,
+        });
+        document.getElementById("groupNameInput").value = "";
+        closeGroupModal();
+      }
+
+      function renderGroups() {
+        const groupsList = document.getElementById("groupsList");
+        groupsList.innerHTML = "";
+        Object.entries(groups).forEach(([groupId, group]) => {
+          const el = document.createElement("div");
+          el.className = "group-item" + (activeGroupId === groupId ? " active" : "");
+
+          const key = getGroupChatKey(groupId);
+          const unread = unreadCounts[key] || 0;
+          const unreadBadge =
+            unread > 0 ? `<span style="background:#ff4757;color:white;border-radius:50%;padding:2px 6px;font-size:10px;float:right;margin-top:2px;font-weight:bold;">${unread}</span>` : "";
+
+          el.innerHTML = `<strong>${group.group_name}</strong>${unreadBadge}<br><small>${group.members.join(", ")}</small>`;
+          el.onclick = () => selectGroup(groupId);
+          groupsList.appendChild(el);
+        });
+      }
+
+      function selectGroup(groupId) {
+        activeChatMode = "group";
+        activeGroupId = groupId;
+        activePeerUser = null;
+
+        const key = getGroupChatKey(groupId);
+        unreadCounts[key] = 0;
+
+        const targetDropdown = document.getElementById("p2pTargetUser");
+        targetDropdown.value = "";
+        targetDropdown.style.display = "none";
+        document.getElementById("chatModeLabel").textContent = "Group";
+        document.getElementById("messageInput").placeholder = `Nhập tin nhắn nhóm ${groups[groupId].group_name}...`;
+        document.querySelectorAll(".user-item").forEach((el) => el.classList.remove("active"));
+        renderGroups();
+        renderActiveConversation();
+      }
+
+      // Gửi tin nhắn
+      function sendMessage() {
+        const message = document.getElementById("messageInput").value.trim();
+        const targetUser = document.getElementById("p2pTargetUser").value;
+
+        if (!message) {
+          alert("Vui lòng nhập tin nhắn");
+          return;
+        }
+
+        const senderUsername = displayUsername || currentUsername || "Anonymous";
+        const msgId = Date.now().toString() + Math.random().toString(36).substr(2, 5);
+
+        if (activeChatMode === "group") {
+          if (!activeGroupId || !groups[activeGroupId]) {
+            alert("Vui lòng chọn nhóm để gửi tin nhắn");
+            return;
+          }
+          const group = groups[activeGroupId];
+          const payload = {
+            type: "group_chat",
+            id: msgId,
+            group_id: activeGroupId,
+            username: senderUsername,
+            message: message,
+            timestamp: new Date().toLocaleTimeString(),
+          };
+
+          group.members.forEach((member) => {
+            if (member !== currentUsername) {
+              sendP2PPayload(member, payload);
+            }
+          });
+
+          addMessage(`${senderUsername} @ ${group.group_name}`, message, payload.timestamp, false, false, getGroupChatKey(activeGroupId), msgId);
+          document.getElementById("messageInput").value = "";
+          return;
+        }
+
+        if (!targetUser) {
+          alert("Vui lòng chọn người nhận để gửi tin nhắn P2P hoặc chọn nhóm");
+          return;
+        }
+
+        const payload = {
+          type: "p2p_chat",
+          id: msgId,
+          username: senderUsername,
+          message: message,
+          timestamp: new Date().toLocaleTimeString(),
+        };
+
+        // Gửi tin nhắn qua P2P, tự đảm bảo kết nối nếu cần
+        if (peerConnections[targetUser] && peerConnections[targetUser].connectionState === "connected") {
+          sendP2PPayload(targetUser, payload);
+          // Hiển thị tin nhắn của mình
+          addMessage(senderUsername, message, payload.timestamp, false, true, getP2PChatKey(targetUser), msgId);
+        } else {
+          ensureP2PConnection(targetUser);
+          addSystemMessage(`Đang thiết lập kết nối P2P tới ${targetUser}...`);
+          queueMessage(targetUser, payload);
+          addMessage(senderUsername, message, payload.timestamp, false, true, getP2PChatKey(targetUser), msgId);
+        }
+
+        document.getElementById("messageInput").value = "";
+      }
+
+      // Đảm bảo có kết nối P2P, nếu chưa thì tạo
+      function ensureP2PConnection(targetUser) {
+        const myName = currentUsername || displayUsername || "";
+        const conn = peerConnections[targetUser];
+        // Nếu đã connected thì thôi
+        if (conn && conn.connectionState === "connected") return;
+        // Luật chọn initiator: user có tên (string) nhỏ hơn sẽ initiate
+        if (myName && targetUser) {
+          if (myName < targetUser) {
+            initiateP2PConnection(targetUser);
+          } else {
+            // Chờ phía còn lại initiate; nếu lâu quá thì fallback
+            setTimeout(() => {
+              const c = peerConnections[targetUser];
+              if (!c || c.connectionState !== "connected") {
+                initiateP2PConnection(targetUser);
+              }
+            }, 1500);
+          }
+        } else {
+          // Không có tên rõ ràng thì cứ initiate
+          initiateP2PConnection(targetUser);
+        }
+      }
+
+      // Tự động kết nối tới tất cả user đang online
+      async function autoConnectToAllUsers() {
+        try {
+          const response = await fetch(`${API_URL}/users`);
+          const result = await response.json();
+          const users = result.users || [];
+          users
+            .filter((u) => u !== currentUsername)
+            .forEach((u) => {
+              ensureP2PConnection(u);
+            });
+        } catch (e) {
+          console.warn("Không lấy được danh sách users để auto-connect:", e.message);
+        }
+      }
+
+      // P2P Connection Management
+      async function requestP2PConnection() {
+        const targetUser = document.getElementById("p2pTargetUser").value;
+        if (!targetUser) {
+          alert("Vui lòng chọn người dùng để kết nối P2P");
+          return;
+        }
+
+        // Sử dụng currentUsername nếu có, nếu không thì dùng "Anonymous"
+        const senderUsername = currentUsername || "Anonymous";
+
+        socket.emit("p2p_request", {
+          target_user: targetUser,
+          from_user: senderUsername,
+        });
+
+        addSystemMessage(`Đã gửi yêu cầu kết nối P2P đến ${targetUser}`);
+      }
+
+      async function initiateP2PConnection(targetUser) {
+        try {
+          // Kiểm tra xem đã có kết nối chưa
+          if (peerConnections[targetUser]) {
+            const connectionState = peerConnections[targetUser].connectionState;
+            const signalingState = peerConnections[targetUser].signalingState;
+
+            console.log(`P2P connection already exists for ${targetUser}`);
+            console.log(`Connection state: ${connectionState}, Signaling state: ${signalingState}`);
+
+            // Nếu đã kết nối thành công, không tạo mới
+            if (connectionState === "connected") {
+              console.log("Connection already established, skipping...");
+              return;
+            }
+
+            // Nếu đang trong quá trình thiết lập, đợi một chút rồi thử lại
+            if (connectionState === "connecting" || connectionState === "new") {
+              console.log("Connection in progress, waiting...");
+              setTimeout(() => {
+                initiateP2PConnection(targetUser);
+              }, 2000);
+              return;
+            }
+
+            // Nếu kết nối đã đóng hoặc thất bại, xóa và tạo mới
+            if (connectionState === "closed" || connectionState === "failed" || signalingState === "closed") {
+              console.log("Connection closed/failed, cleaning up...");
+              delete peerConnections[targetUser];
+              if (dataChannels[targetUser]) {
+                delete dataChannels[targetUser];
+              }
+            } else {
+              // Các trạng thái khác, đợi một chút rồi thử lại
+              console.log("Connection in unknown state, waiting...");
+              setTimeout(() => {
+                initiateP2PConnection(targetUser);
+              }, 2000);
+              return;
+            }
+          }
+
+          // Tạo RTCPeerConnection
+          const peerConnection = new RTCPeerConnection({
+            iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }],
+            iceTransportPolicy: "all",
+          });
+
+          peerConnections[targetUser] = peerConnection;
+
+          // Xử lý ICE candidates
+          peerConnection.onicecandidate = (event) => {
+            if (event.candidate) {
+              const senderUsername = currentUsername || "Anonymous";
+              socket.emit("p2p_ice_candidate", {
+                target_user: targetUser,
+                candidate: event.candidate,
+                from_user: senderUsername,
+              });
+            }
+          };
+
+          // Xử lý tin nhắn từ P2P
+          peerConnection.ondatachannel = (event) => {
+            const dataChannel = event.channel;
+            dataChannels[targetUser] = dataChannel;
+            dataChannel.onopen = () => {
+              addSystemMessage(`Đã kết nối P2P với ${targetUser}`);
+              updateUserStatus(targetUser, "connected");
+              flushPendingMessages(targetUser);
+            };
+            dataChannel.onmessage = (event) => {
+              handleDataChannelMessage(event, targetUser);
+            };
+          };
+
+          // Tạo data channel
+          const dataChannel = peerConnection.createDataChannel("chat");
+          dataChannels[targetUser] = dataChannel;
+          dataChannel.onopen = () => {
+            addSystemMessage(`Đã kết nối P2P với ${targetUser}`);
+            updateUserStatus(targetUser, "connected");
+            flushPendingMessages(targetUser);
+          };
+          dataChannel.onmessage = (event) => {
+            handleDataChannelMessage(event, targetUser);
+          };
+
+          // Thêm timeout để tránh bị stuck
+          const connectionTimeout = setTimeout(() => {
+            if (peerConnection.connectionState !== "connected") {
+              console.log(`Connection timeout for ${targetUser}, retrying...`);
+              addSystemMessage(`Kết nối P2P timeout với ${targetUser}, đang thử lại...`);
+              // Xóa kết nối cũ và thử lại
+              delete peerConnections[targetUser];
+              if (dataChannels[targetUser]) {
+                delete dataChannels[targetUser];
+              }
+              // Thử lại sau 3 giây
+              setTimeout(() => {
+                initiateP2PConnection(targetUser);
+              }, 3000);
+            }
+          }, 10000); // 10 giây timeout
+
+          // Tạo offer
+          const offer = await peerConnection.createOffer({
+            offerToReceiveAudio: false,
+            offerToReceiveVideo: false,
+          });
+          await peerConnection.setLocalDescription(offer);
+
+          // Gửi offer
+          const senderUsername = currentUsername || "Anonymous";
+          socket.emit("p2p_offer", {
+            target_user: targetUser,
+            offer: offer,
+            from_user: senderUsername,
+          });
+
+          addSystemMessage(`Đang thiết lập kết nối P2P với ${targetUser}...`);
+        } catch (error) {
+          console.error("Error initiating P2P connection:", error);
+          alert("Lỗi kết nối P2P: " + error.message);
+        }
+      }
+
+      async function handleP2POffer(fromUser, offer) {
+        try {
+          // Kiểm tra xem đã có kết nối chưa
+          if (peerConnections[fromUser]) {
+            const connectionState = peerConnections[fromUser].connectionState;
+            const signalingState = peerConnections[fromUser].signalingState;
+
+            console.log(`P2P connection already exists for ${fromUser}`);
+            console.log(`Connection state: ${connectionState}, Signaling state: ${signalingState}`);
+
+            // Nếu đã kết nối thành công, không tạo mới
+            if (connectionState === "connected") {
+              console.log("Connection already established, skipping...");
+              return;
+            }
+
+            // Nếu đang trong quá trình thiết lập, đợi một chút rồi thử lại
+            if (connectionState === "connecting" || connectionState === "new") {
+              console.log("Connection in progress, waiting...");
+              setTimeout(() => {
+                handleP2POffer(fromUser, offer);
+              }, 2000);
+              return;
+            }
+
+            // Nếu kết nối đã đóng hoặc thất bại, xóa và tạo mới
+            if (connectionState === "closed" || connectionState === "failed" || signalingState === "closed") {
+              console.log("Connection closed/failed, cleaning up...");
+              delete peerConnections[fromUser];
+              if (dataChannels[fromUser]) {
+                delete dataChannels[fromUser];
+              }
+            } else {
+              // Các trạng thái khác, đợi một chút rồi thử lại
+              console.log("Connection in unknown state, waiting...");
+              setTimeout(() => {
+                handleP2POffer(fromUser, offer);
+              }, 2000);
+              return;
+            }
+          }
+
+          const peerConnection = new RTCPeerConnection({
+            iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }],
+          });
+
+          peerConnections[fromUser] = peerConnection;
+
+          // Xử lý ICE candidates
+          peerConnection.onicecandidate = (event) => {
+            if (event.candidate) {
+              const senderUsername = currentUsername || "Anonymous";
+              socket.emit("p2p_ice_candidate", {
+                target_user: fromUser,
+                candidate: event.candidate,
+                from_user: senderUsername,
+              });
+            }
+          };
+
+          // Xử lý data channel
+          peerConnection.ondatachannel = (event) => {
+            const dataChannel = event.channel;
+            dataChannels[fromUser] = dataChannel;
+            dataChannel.onopen = () => {
+              addSystemMessage(`Đã kết nối P2P với ${fromUser}`);
+              updateUserStatus(fromUser, "connected");
+              flushPendingMessages(fromUser);
+            };
+            dataChannel.onmessage = (event) => {
+              handleDataChannelMessage(event, fromUser);
+            };
+          };
+
+          // Thêm timeout để tránh bị stuck
+          const connectionTimeout = setTimeout(() => {
+            if (peerConnection.connectionState !== "connected") {
+              console.log(`Connection timeout for ${fromUser}, retrying...`);
+              addSystemMessage(`Kết nối P2P timeout với ${fromUser}, đang thử lại...`);
+              // Xóa kết nối cũ và thử lại
+              delete peerConnections[fromUser];
+              if (dataChannels[fromUser]) {
+                delete dataChannels[fromUser];
+              }
+            }
+          }, 10000); // 10 giây timeout
+
+          // Xử lý offer
+          await peerConnection.setRemoteDescription(offer);
+
+          // Xử lý pending ICE candidates
+          if (peerConnection.pendingIceCandidates) {
+            for (const candidate of peerConnection.pendingIceCandidates) {
+              await peerConnection.addIceCandidate(candidate);
+            }
+            peerConnection.pendingIceCandidates = [];
+          }
+
+          const answer = await peerConnection.createAnswer({
+            offerToReceiveAudio: false,
+            offerToReceiveVideo: false,
+          });
+          await peerConnection.setLocalDescription(answer);
+
+          // Gửi answer
+          const senderUsername = currentUsername || "Anonymous";
+          socket.emit("p2p_answer", {
+            target_user: fromUser,
+            answer: answer,
+            from_user: senderUsername,
+          });
+
+          addSystemMessage(`Đang thiết lập kết nối P2P với ${fromUser}...`);
+        } catch (error) {
+          console.error("Error handling P2P offer:", error);
+          addSystemMessage(`Lỗi kết nối P2P với ${fromUser}: ${error.message}`);
+        }
+      }
+
+      async function handleP2PAnswer(fromUser, answer) {
+        try {
+          const peerConnection = peerConnections[fromUser];
+          if (peerConnection) {
+            // Thêm timeout để tránh bị stuck
+            const connectionTimeout = setTimeout(() => {
+              if (peerConnection.connectionState !== "connected") {
+                console.log(`Connection timeout for ${fromUser}, retrying...`);
+                addSystemMessage(`Kết nối P2P timeout với ${fromUser}, đang thử lại...`);
+                // Xóa kết nối cũ và thử lại
+                delete peerConnections[fromUser];
+                if (dataChannels[fromUser]) {
+                  delete dataChannels[fromUser];
+                }
+              }
+            }, 10000); // 10 giây timeout
+
+            // Kiểm tra trạng thái kết nối trước khi set remote description
+            if (peerConnection.signalingState === "have-local-offer") {
+              await peerConnection.setRemoteDescription(answer);
+
+              // Xử lý pending ICE candidates
+              if (peerConnection.pendingIceCandidates) {
+                for (const candidate of peerConnection.pendingIceCandidates) {
+                  await peerConnection.addIceCandidate(candidate);
+                }
+                peerConnection.pendingIceCandidates = [];
+              }
+
+              addSystemMessage(`Đã nhận answer từ ${fromUser}`);
+            } else {
+              console.log("Invalid signaling state for answer:", peerConnection.signalingState);
+            }
+          }
+        } catch (error) {
+          console.error("Error handling P2P answer:", error);
+          addSystemMessage(`Lỗi xử lý answer từ ${fromUser}: ${error.message}`);
+        }
+      }
+
+      async function handleP2PICECandidate(fromUser, candidate) {
+        try {
+          const peerConnection = peerConnections[fromUser];
+          if (peerConnection) {
+            // Thêm timeout để tránh bị stuck
+            const connectionTimeout = setTimeout(() => {
+              if (peerConnection.connectionState !== "connected") {
+                console.log(`Connection timeout for ${fromUser}, retrying...`);
+                addSystemMessage(`Kết nối P2P timeout với ${fromUser}, đang thử lại...`);
+                // Xóa kết nối cũ và thử lại
+                delete peerConnections[fromUser];
+                if (dataChannels[fromUser]) {
+                  delete dataChannels[fromUser];
+                }
+              }
+            }, 10000); // 10 giây timeout
+
+            // Kiểm tra xem remote description đã được set chưa
+            if (peerConnection.remoteDescription) {
+              await peerConnection.addIceCandidate(candidate);
+            } else {
+              // Nếu chưa có remote description, lưu candidate để add sau
+              if (!peerConnection.pendingIceCandidates) {
+                peerConnection.pendingIceCandidates = [];
+              }
+              peerConnection.pendingIceCandidates.push(candidate);
+            }
+          }
+        } catch (error) {
+          console.error("Error handling ICE candidate:", error);
+        }
+      }
+
+      async function handleDataChannelMessage(event, peerUser) {
+        try {
+          let rawData = JSON.parse(event.data);
+          if (rawData.encrypted) {
+              const decryptedStr = await decryptMessage(rawData.encrypted);
+              rawData = JSON.parse(decryptedStr);
+          }
+          const data = rawData;
+
+          if (data.type === "read_receipt") {
+            const key = data.group_id ? getGroupChatKey(data.group_id) : getP2PChatKey(peerUser);
+            markMessageAsRead(key, data.id);
+            return;
+          }
+
+          if (data.type === "file_transfer") {
+            const fileLink = `<a href="${data.data}" download="${data.fileName}">📎 Tải xuống ${data.fileName}</a>`;
+            const key = data.group_id ? getGroupChatKey(data.group_id) : getP2PChatKey(peerUser);
+            addMessage(data.username, fileLink, data.timestamp, true, !data.group_id, key, data.id, true);
+            sendP2PPayload(peerUser, { type: "read_receipt", id: data.id, group_id: data.group_id });
+            return;
+          }
+
+          if (data.type === "file_chunk") {
+              if (!window.fileChunks) window.fileChunks = {};
+              if (!window.fileChunks[data.id]) {
+                  window.fileChunks[data.id] = { chunks: [], received: 0 };
+              }
+              window.fileChunks[data.id].chunks[data.chunkIndex] = data.data;
+              window.fileChunks[data.id].received++;
+              
+              if (window.fileChunks[data.id].received === data.totalChunks) {
+                  const fullData = window.fileChunks[data.id].chunks.join("");
+                  delete window.fileChunks[data.id];
+                  
+                  const fileLink = `<a href="${fullData}" download="${data.fileName}">📎 Tải xuống ${data.fileName}</a>`;
+                  const key = data.group_id ? getGroupChatKey(data.group_id) : getP2PChatKey(peerUser);
+                  addMessage(data.username, fileLink, data.timestamp, true, !data.group_id, key, data.id, true);
+                  sendP2PPayload(peerUser, { type: "read_receipt", id: data.id, group_id: data.group_id });
+              }
+              return;
+          }
+
+          if (data.type === "group_chat") {
+            const groupName = groups[data.group_id] ? groups[data.group_id].group_name : data.group_id;
+            addMessage(`${data.username} @ ${groupName}`, data.message, data.timestamp, true, false, getGroupChatKey(data.group_id), data.id);
+            sendP2PPayload(peerUser, { type: "read_receipt", id: data.id, group_id: data.group_id });
+          } else {
+            let msgText = data.message;
+            if (data.isBroadcast) msgText = `[BROADCAST] ${msgText}`;
+            addMessage(data.username, msgText, data.timestamp, true, true, getP2PChatKey(peerUser), data.id);
+            sendP2PPayload(peerUser, { type: "read_receipt", id: data.id });
+          }
+        } catch (e) {
+          console.error("Invalid P2P message payload:", e);
+        }
+      }
+
+      async function sendP2PPayload(targetUser, payload) {
+        const peerConnection = peerConnections[targetUser];
+        if (peerConnection && peerConnection.connectionState === "connected") {
+          const dataChannel = dataChannels[targetUser];
+          if (dataChannel && dataChannel.readyState === "open") {
+            const jsonStr = JSON.stringify(payload);
+            const encrypted = await encryptMessage(jsonStr);
+            try {
+                dataChannel.send(JSON.stringify({ encrypted: encrypted }));
+            } catch (err) {
+                console.error("Lỗi gửi qua DataChannel:", err);
+                addSystemMessage(`Lỗi không thể gửi tin nhắn qua P2P tới ${targetUser}: ${err.message}`);
+            }
+          } else {
+            queueMessage(targetUser, payload);
+            addSystemMessage(`Data channel chưa sẵn sàng với ${targetUser}, sẽ gửi khi mở.`);
+          }
+        } else {
+          // Store-and-forward fallback
+          if (!onlineUsersCache.includes(targetUser)) {
+            socket.emit("send_offline_message", { target_user: targetUser, payload: payload });
+            addSystemMessage(`Đã gửi tin nhắn offline tới ${targetUser}`);
+            return;
+          }
+
+          addSystemMessage(`Chưa kết nối P2P với ${targetUser}`);
+          if (!peerConnection || peerConnection.connectionState !== "connected") {
+            addSystemMessage(`Đang thử kết nối lại với ${targetUser}...`);
+            initiateP2PConnection(targetUser);
+            queueMessage(targetUser, payload);
+          }
+        }
+      }
+
+      function sendP2PMessage(targetUser, message) {
+        const senderUsername = displayUsername || currentUsername || "Anonymous";
+        const payload = {
+          type: "p2p_chat",
+          id: Date.now().toString() + Math.random().toString(36).substr(2, 5),
+          username: senderUsername,
+          message: message,
+          timestamp: new Date().toLocaleTimeString(),
+        };
+        sendP2PPayload(targetUser, payload);
+      }
+
+      // Hàng đợi tin nhắn khi channel chưa sẵn sàng
+      function queueMessage(targetUser, payload) {
+        if (!pendingMessages[targetUser]) pendingMessages[targetUser] = [];
+        pendingMessages[targetUser].push({ payload, ts: Date.now() });
+        setTimeout(() => flushPendingMessages(targetUser), 1000);
+      }
+
+      async function flushPendingMessages(targetUser) {
+        const dataChannel = dataChannels[targetUser];
+        if (!dataChannel || dataChannel.readyState !== "open") return;
+        const queue = pendingMessages[targetUser] || [];
+        if (!queue.length) return;
+        while (queue.length) {
+          const item = queue.shift();
+          const jsonStr = JSON.stringify(item.payload);
+          const encrypted = await encryptMessage(jsonStr);
+          dataChannel.send(JSON.stringify({ encrypted: encrypted }));
+        }
+      }
+
+      // ---- 1. Broadcast ----
+      function sendBroadcast() {
+        const message = document.getElementById("messageInput").value.trim();
+        if (!message) return;
+        
+        const senderUsername = displayUsername || currentUsername || "Anonymous";
+        const msgId = Date.now().toString();
+        const payload = {
+          type: "p2p_chat", id: msgId, username: senderUsername, message: message, timestamp: new Date().toLocaleTimeString(), isBroadcast: true
+        };
+        
+        let sentCount = 0;
+        onlineUsersCache.forEach(user => {
+            if(user !== currentUsername) {
+                sendP2PPayload(user, payload);
+                sentCount++;
+            }
+        });
+        
+        // Hiện tin nhắn broadcast trực tiếp trên màn hình người gửi
+        addBroadcastMessage(senderUsername, message, payload.timestamp, msgId);
+        document.getElementById("messageInput").value = "";
+      }
+
+      // ---- 2. E2E Encryption Demo ----
+      const ENCRYPTION_PASSWORD = "P2P_SUPER_SECRET_KEY";
+      let cryptoKey = null;
+      async function getCryptoKey() {
+          if (cryptoKey) return cryptoKey;
+          const enc = new TextEncoder();
+          const keyMaterial = await crypto.subtle.importKey(
+              "raw", enc.encode(ENCRYPTION_PASSWORD), {name: "PBKDF2"}, false, ["deriveBits", "deriveKey"]
+          );
+          cryptoKey = await crypto.subtle.deriveKey(
+              {name: "PBKDF2", salt: enc.encode("P2P_SALT"), iterations: 100000, hash: "SHA-256"},
+              keyMaterial, {name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]
+          );
+          return cryptoKey;
+      }
+      
+      function arrayBufferToBase64(buffer) {
+          let binary = '';
+          const bytes = new Uint8Array(buffer);
+          const len = bytes.byteLength;
+          for (let i = 0; i < len; i++) {
+              binary += String.fromCharCode(bytes[i]);
+          }
+          return window.btoa(binary);
+      }
+
+      function base64ToArrayBuffer(base64) {
+          const binary_string = window.atob(base64);
+          const len = binary_string.length;
+          const bytes = new Uint8Array(len);
+          for (let i = 0; i < len; i++) {
+              bytes[i] = binary_string.charCodeAt(i);
+          }
+          return bytes.buffer;
+      }
+
+      async function encryptMessage(text) {
+          const key = await getCryptoKey();
+          const enc = new TextEncoder();
+          const iv = crypto.getRandomValues(new Uint8Array(12));
+          const encrypted = await crypto.subtle.encrypt({name: "AES-GCM", iv: iv}, key, enc.encode(text));
+          return arrayBufferToBase64(iv) + ":" + arrayBufferToBase64(encrypted);
+      }
+
+      async function decryptMessage(cipherText) {
+          const key = await getCryptoKey();
+          const parts = cipherText.split(':');
+          const iv = new Uint8Array(base64ToArrayBuffer(parts[0]));
+          const enc = new Uint8Array(base64ToArrayBuffer(parts[1]));
+          const decrypted = await crypto.subtle.decrypt({name: "AES-GCM", iv: iv}, key, enc);
+          return new TextDecoder().decode(decrypted);
+      }
+
+      // ---- 3. File Transfer ----
+      function handleFileSelect(event) {
+          const file = event.target.files[0];
+          if (!file) return;
+          if (file.size > 20 * 1024 * 1024) { // 20MB limit
+             alert("Vui lòng chọn file nhỏ hơn 20MB.");
+             event.target.value = '';
+             return;
+          }
+          const targetUser = activeChatMode === "p2p" ? activePeerUser : null;
+          if (!targetUser && activeChatMode !== "group") return;
+
+          const reader = new FileReader();
+          reader.onload = async (e) => {
+              const base64Data = e.target.result; // Data URL
+              const fileId = Date.now().toString();
+              const chunkSize = 50 * 1024; // 50KB chunks to be safe with WebRTC
+              const totalChunks = Math.ceil(base64Data.length / chunkSize);
+              
+              if (activeChatMode === "group") {
+                  groups[activeGroupId].members.forEach(member => {
+                      if (member !== currentUsername) {
+                          for(let i=0; i<totalChunks; i++) {
+                              sendP2PPayload(member, {
+                                  type: "file_chunk", id: fileId, username: displayUsername, fileName: file.name,
+                                  chunkIndex: i, totalChunks: totalChunks,
+                                  data: base64Data.substring(i * chunkSize, (i+1) * chunkSize),
+                                  timestamp: new Date().toLocaleTimeString(),
+                                  group_id: activeGroupId  // Đánh dấu đây là file gửi trong nhóm
+                              });
+                          }
+                      }
+                  });
+                  addMessage(displayUsername, `📎 Đã gửi file: ${file.name}`, new Date().toLocaleTimeString(), false, false, getGroupChatKey(activeGroupId));
+              } else {
+                  for(let i=0; i<totalChunks; i++) {
+                      sendP2PPayload(targetUser, {
+                          type: "file_chunk", id: fileId, username: displayUsername, fileName: file.name,
+                          chunkIndex: i, totalChunks: totalChunks,
+                          data: base64Data.substring(i * chunkSize, (i+1) * chunkSize),
+                          timestamp: new Date().toLocaleTimeString()
+                      });
+                  }
+                  addMessage(displayUsername, `📎 Đã gửi file: ${file.name}`, new Date().toLocaleTimeString(), false, true, getP2PChatKey(targetUser));
+              }
+          };
+          reader.readAsDataURL(file);
+          event.target.value = ''; // reset
+      }
+
+
+      // Hàm kiểm tra trạng thái kết nối thực tế
+      function checkConnectionStatus(targetUser) {
+        const peerConnection = peerConnections[targetUser];
+        if (!peerConnection) {
+          return "No connection";
+        }
+
+        const connectionState = peerConnection.connectionState;
+        const signalingState = peerConnection.signalingState;
+        const dataChannel = dataChannels[targetUser];
+        const dataChannelState = dataChannel ? dataChannel.readyState : "No data channel";
+
+        console.log(`Connection status for ${targetUser}:`);
+        console.log(`- Connection state: ${connectionState}`);
+        console.log(`- Signaling state: ${signalingState}`);
+        console.log(`- Data channel state: ${dataChannelState}`);
+
+        // Thêm timeout để tránh bị stuck
+        if (connectionState === "connecting" || connectionState === "new") {
+          setTimeout(() => {
+            if (peerConnection.connectionState !== "connected") {
+              console.log(`Connection timeout for ${targetUser}, retrying...`);
+              addSystemMessage(`Kết nối P2P timeout với ${targetUser}, đang thử lại...`);
+              // Xóa kết nối cũ và thử lại
+              delete peerConnections[targetUser];
+              if (dataChannels[targetUser]) {
+                delete dataChannels[targetUser];
+              }
+              // Thử lại sau 3 giây
+              setTimeout(() => {
+                initiateP2PConnection(targetUser);
+              }, 3000);
+            }
+          }, 10000); // 10 giây timeout
+        }
+
+        return {
+          connectionState,
+          signalingState,
+          dataChannelState,
+        };
+      }
+
+      // Hàm reset tất cả kết nối P2P
+      function resetAllP2PConnections() {
+        console.log("Resetting all P2P connections...");
+
+        for (const [user, peerConnection] of Object.entries(peerConnections)) {
+          if (peerConnection) {
+            peerConnection.close();
+            console.log(`Closed connection for ${user}`);
+          }
+        }
+
+        peerConnections = {};
+        dataChannels = {};
+        pendingMessages = {};
+
+        addSystemMessage("Đã reset tất cả kết nối P2P");
+        console.log("All P2P connections reset");
+      }
+
+      function closePeerConnection(username) {
+        if (peerConnections[username]) {
+          peerConnections[username].close();
+          delete peerConnections[username];
+        }
+        if (dataChannels[username]) {
+          delete dataChannels[username];
+        }
+        if (pendingMessages[username]) {
+          delete pendingMessages[username];
+        }
+        addSystemMessage(`Kết nối P2P với ${username} đã bị đặt lại`, getP2PChatKey(username));
+      }
+
+      function handleUserLeft(username) {
+        if (!username) return;
+        addSystemMessage(`${username} đã rời mạng hoặc đăng xuất`, getP2PChatKey(username));
+        closePeerConnection(username);
+        updateUsersList();
+        if (activePeerUser === username) {
+          activePeerUser = null;
+          renderActiveConversation();
+        }
+      }
+
+      // Hàm kiểm tra và sửa lỗi WebRTC signaling
+      function debugWebRTCSignaling() {
+        console.log("=== WebRTC Signaling Debug ===");
+        console.log("Peer connections:", Object.keys(peerConnections));
+        console.log("Data channels:", Object.keys(dataChannels));
+
+        for (const [user, peerConnection] of Object.entries(peerConnections)) {
+          console.log(`\n--- Connection for ${user} ---`);
+          console.log(`Connection state: ${peerConnection.connectionState}`);
+          console.log(`Signaling state: ${peerConnection.signalingState}`);
+          console.log(`ICE connection state: ${peerConnection.iceConnectionState}`);
+          console.log(`ICE gathering state: ${peerConnection.iceGatheringState}`);
+
+          const dataChannel = dataChannels[user];
+          if (dataChannel) {
+            console.log(`Data channel state: ${dataChannel.readyState}`);
+          } else {
+            console.log("No data channel");
+          }
+
+          // Thêm timeout để tránh bị stuck
+          if (peerConnection.connectionState === "connecting" || peerConnection.connectionState === "new") {
+            setTimeout(() => {
+              if (peerConnection.connectionState !== "connected") {
+                console.log(`Connection timeout for ${user}, retrying...`);
+                addSystemMessage(`Kết nối P2P timeout với ${user}, đang thử lại...`);
+                // Xóa kết nối cũ và thử lại
+                delete peerConnections[user];
+                if (dataChannels[user]) {
+                  delete dataChannels[user];
+                }
+                // Thử lại sau 3 giây
+                setTimeout(() => {
+                  initiateP2PConnection(user);
+                }, 3000);
+              }
+            }, 10000); // 10 giây timeout
+          }
+        }
+        console.log("=== End Debug ===");
+      }
+
+      // Bỏ giao diện kiểm tra trạng thái thủ công
+
+      function disconnectP2P() {
+        const targetUser = document.getElementById("p2pTargetUser").value;
+        if (targetUser && peerConnections[targetUser]) {
+          peerConnections[targetUser].close();
+          delete peerConnections[targetUser];
+          if (dataChannels[targetUser]) {
+            delete dataChannels[targetUser];
+          }
+          addSystemMessage(`Đã ngắt kết nối P2P với ${targetUser}`);
+          updateUserStatus(targetUser, "disconnected");
+
+          // Thử kết nối lại sau 2 giây
+          setTimeout(() => {
+            console.log(`Attempting to reconnect to ${targetUser}...`);
+            addSystemMessage(`Đang thử kết nối lại với ${targetUser}...`);
+            initiateP2PConnection(targetUser);
+          }, 2000);
+        }
+      }
+
+      function disconnectAllP2P() {
+        Object.keys(peerConnections).forEach((user) => {
+          peerConnections[user].close();
+          updateUserStatus(user, "disconnected");
+        });
+        peerConnections = {};
+        dataChannels = {};
+
+        // Thử kết nối lại sau 2 giây
+        setTimeout(() => {
+          console.log("Attempting to reconnect all P2P connections...");
+          addSystemMessage("Đang thử kết nối lại tất cả P2P...");
+          // Có thể thêm logic để tự động kết nối lại với các user đã kết nối trước đó
+        }, 2000);
+      }
+
+      function updateUserStatus(username, status) {
+        const userItems = document.querySelectorAll(".user-item");
+        userItems.forEach((item) => {
+          if (item.textContent === username) {
+            item.className = `user-item ${status}`;
+          }
+        });
+
+        // Thêm timeout để tránh bị stuck
+        if (status === "connecting" || status === "new") {
+          setTimeout(() => {
+            if (peerConnections[username] && peerConnections[username].connectionState !== "connected") {
+              console.log(`Connection timeout for ${username}, retrying...`);
+              addSystemMessage(`Kết nối P2P timeout với ${username}, đang thử lại...`);
+              // Xóa kết nối cũ và thử lại
+              delete peerConnections[username];
+              if (dataChannels[username]) {
+                delete dataChannels[username];
+              }
+              // Thử lại sau 3 giây
+              setTimeout(() => {
+                initiateP2PConnection(username);
+              }, 3000);
+            }
+          }, 10000); // 10 giây timeout
+        }
+      }
+
+      // Hiển thị dialog P2P request
+      function showP2PRequestDialog(fromUser) {
+        // Tạo overlay
+        const overlay = document.createElement("div");
+        overlay.className = "p2p-dialog-overlay";
+
+        // Tạo dialog
+        const dialog = document.createElement("div");
+        dialog.className = "p2p-dialog";
+        dialog.innerHTML = `
+                <h3>🔗 Yêu cầu kết nối P2P</h3>
+                <p><strong>${fromUser}</strong> muốn kết nối P2P với bạn.</p>
+                <p>Bạn có muốn chấp nhận không?</p>
+                <div class="p2p-dialog-buttons">
+                    <button class="p2p-dialog-btn accept" onclick="handleP2PRequest(true, '${fromUser}')">
+                        ✅ Chấp nhận
+                    </button>
+                    <button class="p2p-dialog-btn reject" onclick="handleP2PRequest(false, '${fromUser}')">
+                        ❌ Từ chối
+                    </button>
+                </div>
+            `;
+
+        overlay.appendChild(dialog);
+        document.body.appendChild(overlay);
+
+        // Lưu reference để có thể xóa sau
+        window.currentP2PDialog = overlay;
+
+        // Tự động ẩn sau 30 giây
+        setTimeout(() => {
+          if (overlay.parentNode) {
+            overlay.remove();
+            addSystemMessage(`Timeout yêu cầu kết nối P2P từ ${fromUser}`);
+          }
+        }, 30000);
+      }
+
+      // Xử lý response P2P request
+      function handleP2PRequest(accepted, fromUser) {
+        // Gửi response
+        const senderUsername = currentUsername || "Anonymous";
+        socket.emit("p2p_response", {
+          target_user: fromUser,
+          from_user: senderUsername,
+          accepted: accepted,
+        });
+
+        if (accepted) {
+          addSystemMessage(`Chấp nhận kết nối P2P với ${fromUser}`);
+          initiateP2PConnection(fromUser);
+
+          // Thêm timeout để tránh bị stuck
+          setTimeout(() => {
+            if (peerConnections[fromUser] && peerConnections[fromUser].connectionState !== "connected") {
+              console.log(`Connection timeout for ${fromUser}, retrying...`);
+              addSystemMessage(`Kết nối P2P timeout với ${fromUser}, đang thử lại...`);
+              // Xóa kết nối cũ và thử lại
+              delete peerConnections[fromUser];
+              if (dataChannels[fromUser]) {
+                delete dataChannels[fromUser];
+              }
+              // Thử lại sau 3 giây
+              setTimeout(() => {
+                initiateP2PConnection(fromUser);
+              }, 3000);
+            }
+          }, 10000); // 10 giây timeout
+        } else {
+          addSystemMessage(`Từ chối kết nối P2P với ${fromUser}`);
+        }
+
+        // Đóng dialog
+        if (window.currentP2PDialog) {
+          document.body.removeChild(window.currentP2PDialog);
+          window.currentP2PDialog = null;
+        }
+
+        // Thêm timeout để tránh bị stuck
+        setTimeout(() => {
+          if (peerConnections[fromUser] && peerConnections[fromUser].connectionState !== "connected") {
+            console.log(`Connection timeout for ${fromUser}, retrying...`);
+            addSystemMessage(`Kết nối P2P timeout với ${fromUser}, đang thử lại...`);
+            // Xóa kết nối cũ và thử lại
+            delete peerConnections[fromUser];
+            if (dataChannels[fromUser]) {
+              delete dataChannels[fromUser];
+            }
+            // Thử lại sau 3 giây
+            setTimeout(() => {
+              initiateP2PConnection(fromUser);
+            }, 3000);
+          }
+        }, 10000); // 10 giây timeout
+      }
+
+      function getP2PChatKey(username) {
+        return `p2p:${username}`;
+      }
+
+      function getGroupChatKey(groupId) {
+        return `group:${groupId}`;
+      }
+
+      function getActiveChatKey() {
+        if (activeChatMode === "group" && activeGroupId) return getGroupChatKey(activeGroupId);
+        if (activeChatMode === "p2p" && activePeerUser) return getP2PChatKey(activePeerUser);
+        return null;
+      }
+
+      function getConversationTitle() {
+        if (activeChatMode === "group" && activeGroupId && groups[activeGroupId]) {
+          return {
+            title: `Nhóm: ${groups[activeGroupId].group_name}`,
+            subtitle: groups[activeGroupId].members.join(", "),
+          };
+        }
+        if (activeChatMode === "p2p" && activePeerUser) {
+          return {
+            title: `Chat riêng với ${activePeerUser}`,
+            subtitle: "Cửa sổ riêng cho cuộc trò chuyện 1-1 này",
+          };
+        }
+        return {
+          title: "Chưa chọn cuộc trò chuyện",
+          subtitle: "Chọn 1 người hoặc 1 nhóm ở bên trái để bắt đầu.",
+        };
+      }
+
+      function renderActiveConversation() {
+        const messagesContainer = document.getElementById("messages");
+        const header = document.getElementById("conversationHeader");
+        const key = getActiveChatKey();
+        const info = getConversationTitle();
+        header.innerHTML = `${escapeHtml(info.title)}<small>${escapeHtml(info.subtitle)}</small>`;
+        messagesContainer.innerHTML = "";
+        if (!key) {
+          messagesContainer.innerHTML = '<div class="empty-chat">Chưa có cuộc trò chuyện nào được chọn.</div>';
+          return;
+        }
+        const history = chatHistories[key] || [];
+        if (!history.length) {
+          messagesContainer.innerHTML = '<div class="empty-chat">Chưa có tin nhắn trong cửa sổ này.</div>';
+          return;
+        }
+        history.forEach((item) => appendMessageElement(item));
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+      }
+
+      function appendMessageElement(item) {
+        const messagesContainer = document.getElementById("messages");
+        const messageEl = document.createElement("div");
+        messageEl.className = `message ${item.type === "system" ? "system" : item.isOther ? "other" : "own"}`;
+        if (item.type === "system") {
+          messageEl.innerHTML = `<div>${escapeHtml(item.message)}</div>`;
+        } else {
+          const prefix = item.isPrivate ? "[P2P] " : "";
+          let statusHtml = "";
+          if (!item.isOther && item.id) {
+            const isRead = item.status === "read";
+            const color = isRead ? "#3498db" : "#95a5a6";
+            const text = isRead ? "✓✓" : "✓";
+            statusHtml = `<span id="status-${item.id}" style="float:right; margin-left:10px; font-size:11px; color:${color}; font-weight:bold;">${text}</span>`;
+          }
+          const msgContent = item.isHtml ? item.message : escapeHtml(item.message);
+          messageEl.innerHTML = `
+                    <div class="message-header">${escapeHtml(prefix + item.username)} - ${escapeHtml(item.timestamp)}</div>
+                    <div>${msgContent}${statusHtml}</div>
+                `;
+        }
+        messagesContainer.appendChild(messageEl);
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? "").replace(
+          /[&<>'"]/g,
+          (ch) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              "'": "&#39;",
+              '"': "&quot;",
+            })[ch],
+        );
+      }
+
+      // Hiển thị tin nhắn broadcast trực tiếp lên DOM (không phụ thuộc chat đang active)
+      function addBroadcastMessage(senderUsername, message, timestamp, msgId) {
+        const messagesContainer = document.getElementById("messages");
+        if (messagesContainer.querySelector(".empty-chat")) messagesContainer.innerHTML = "";
+        const item = {
+          id: msgId,
+          username: senderUsername,
+          message: `📢 [BROADCAST] ${message}`,
+          timestamp: timestamp,
+          isOther: false,
+          isPrivate: false,
+          type: "message",
+          status: "sent",
+          isHtml: false
+        };
+        appendMessageElement(item);
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        // Cũng lưu vào chatHistories của chat đang active (nếu có) để không mất khi chuyển tab
+        const activeKey = getActiveChatKey();
+        if (activeKey) {
+          if (!chatHistories[activeKey]) chatHistories[activeKey] = [];
+          chatHistories[activeKey].push(item);
+        }
+        // Thêm thông báo hệ thống
+        const systemItem = { message: `Đã gửi broadcast tới ${Object.keys(dataChannels).length} người dùng.`, type: "system" };
+        appendMessageElement(systemItem);
+        if (activeKey) {
+          chatHistories[activeKey].push(systemItem);
+        }
+      }
+
+      // Thêm tin nhắn vào đúng cửa sổ chat
+      function addMessage(username, message, timestamp, isOther = true, isPrivate = false, conversationKey = null, msgId = null, isHtml = false) {
+        const key = conversationKey || getActiveChatKey();
+        if (!key) return;
+        if (!chatHistories[key]) chatHistories[key] = [];
+
+        const item = { id: msgId, username, message, timestamp, isOther, isPrivate, type: "message", status: isOther ? null : "sent", isHtml: isHtml };
+        chatHistories[key].push(item);
+
+        if (key === getActiveChatKey()) {
+          const messagesContainer = document.getElementById("messages");
+          if (messagesContainer.querySelector(".empty-chat")) messagesContainer.innerHTML = "";
+          appendMessageElement(item);
+          messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        } else {
+          if (isOther) {
+            if (!unreadCounts[key]) unreadCounts[key] = 0;
+            unreadCounts[key]++;
+            displayUsers(onlineUsersCache);
+            renderGroups();
+          }
+        }
+      }
+
+      function markMessageAsRead(key, msgId) {
+        if (!chatHistories[key]) return;
+        const msg = chatHistories[key].find((m) => m.id === msgId);
+        if (msg && msg.status !== "read") {
+          msg.status = "read";
+          if (key === getActiveChatKey()) {
+            const statusEl = document.getElementById(`status-${msgId}`);
+            if (statusEl) {
+              statusEl.innerHTML = "✓✓";
+              statusEl.style.color = "#3498db";
+            }
+          }
+        }
+      }
+
+      // Thêm tin nhắn hệ thống vào cửa sổ đang mở
+      function addSystemMessage(message, conversationKey = null) {
+        const key = conversationKey || getActiveChatKey();
+        if (!key) return;
+        if (!chatHistories[key]) chatHistories[key] = [];
+
+        const item = { message, type: "system" };
+        chatHistories[key].push(item);
+
+        if (key === getActiveChatKey()) {
+          const messagesContainer = document.getElementById("messages");
+          if (messagesContainer.querySelector(".empty-chat")) messagesContainer.innerHTML = "";
+          appendMessageElement(item);
+          messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+      }
+
+      // Event listeners
+      document.getElementById("usernameInput").addEventListener("keypress", (e) => {
+        if (e.key === "Enter") login();
+      });
+
+      document.getElementById("messageInput").addEventListener("keypress", (e) => {
+        if (e.key === "Enter") sendMessage();
+      });
+
+      // Khi chọn người nhận, tự đảm bảo kết nối
+      document.getElementById("p2pTargetUser").addEventListener("change", (e) => {
+        const targetUser = e.target.value;
+        if (targetUser) {
+          selectUser(targetUser);
+          ensureP2PConnection(targetUser);
+        }
+      });
+
+      // Khởi tạo
+      initSocket();
+      updateUsersList();
+      renderActiveConversation();
+
+      // Đặt interval thay vì timeout để kiểm tra định kỳ trạng thái kết nối
+      setInterval(() => {
+        console.log("Checking P2P connections...");
+        for (const [user, peerConnection] of Object.entries(peerConnections)) {
+          if (peerConnection.connectionState !== "connected") {
+            console.log(`Connection timeout for ${user}, retrying...`);
+            addSystemMessage(`Kết nối P2P có vấn đề với ${user}, đang thử lại...`);
+            delete peerConnections[user];
+            if (dataChannels[user]) {
+              delete dataChannels[user];
+            }
+            setTimeout(() => {
+              initiateP2PConnection(user);
+            }, 3000);
+          }
+        }
+      }, 30000);
+    </script>
+  </body>
+</html>
